@@ -7,18 +7,17 @@ import {
   useImperativeHandle,
   useMemo,
   useState,
-  Ref, // Import Ref
 } from "react";
-import { motion, AnimatePresence, Transition, Variants } from "framer-motion";
+import { motion, AnimatePresence, Transition, TargetAndTransition } from "framer-motion";
 
 import "./RotatingText.css";
 
 interface RotatingTextProps {
   texts: string[];
   transition?: Transition;
-  initial?: Variants;
-  animate?: Variants;
-  exit?: Variants;
+  initial?: TargetAndTransition;
+  animate?: TargetAndTransition;
+  exit?: TargetAndTransition;
   animatePresenceMode?: "wait" | "sync" | "popLayout";
   animatePresenceInitial?: boolean;
   rotationInterval?: number;
@@ -31,8 +30,14 @@ interface RotatingTextProps {
   mainClassName?: string;
   splitLevelClassName?: string;
   elementLevelClassName?: string;
-  // Add a Ref type for the forwardRef
-  // ref?: Ref<HTMLSpanElement>; // This is handled by forwardRef itself
+  className?: string;
+}
+
+interface RotatingTextRef {
+  next: () => void;
+  previous: () => void;
+  jumpTo: (index: number) => void;
+  reset: () => void;
 }
 
 // Function to concatenate class names
@@ -40,8 +45,7 @@ function cn(...classes: (string | boolean | undefined)[]): string {
   return classes.filter(Boolean).join(" ");
 }
 
-// Ensure proper typing for forwardRef
-const RotatingText = forwardRef<HTMLSpanElement, RotatingTextProps>((props, ref: Ref<HTMLSpanElement>) => {
+const RotatingText = forwardRef<HTMLSpanElement, RotatingTextProps>((props, ref) => {
   const {
     texts,
     transition = { type: "spring", damping: 25, stiffness: 300 },
@@ -60,15 +64,16 @@ const RotatingText = forwardRef<HTMLSpanElement, RotatingTextProps>((props, ref:
     mainClassName,
     splitLevelClassName,
     elementLevelClassName,
+    className, // Destructure className
     ...rest
   } = props;
 
   const [currentTextIndex, setCurrentTextIndex] = useState(0);
 
-  const splitIntoCharacters = (text: string): string[] => { // Explicit return type
-    if (typeof Intl !== "undefined" && (Intl as any).Segmenter) { // Cast Intl to any to bypass TS error for Segmenter
-      const segmenter = new (Intl as any).Segmenter("en", { granularity: "grapheme" }); // Cast Intl to any
-      return Array.from(segmenter.segment(text), (segment: {segment: string}) => segment.segment); // Explicit type for segment
+  const splitIntoCharacters = (text: string): string[] => {
+    if (typeof Intl !== "undefined" && (Intl as any).Segmenter) {
+      const segmenter = new (Intl as any).Segmenter("en", { granularity: "grapheme" });
+      return Array.from(segmenter.segment(text), (segment: {segment: string}) => segment.segment);
     }
     return Array.from(text);
   };
@@ -77,7 +82,7 @@ const RotatingText = forwardRef<HTMLSpanElement, RotatingTextProps>((props, ref:
     const currentText = texts[currentTextIndex];
     if (splitBy === "characters") {
       const words = currentText.split(" ");
-      return words.map((word: string, i: number) => ({ // Explicit types
+      return words.map((word: string, i: number) => ({
         characters: splitIntoCharacters(word),
         needsSpace: i !== words.length - 1,
       }));
@@ -102,7 +107,7 @@ const RotatingText = forwardRef<HTMLSpanElement, RotatingTextProps>((props, ref:
   }, [texts, currentTextIndex, splitBy]);
 
   const getStaggerDelay = useCallback(
-    (index: number, totalChars: number): number => { // Explicit return type
+    (index: number, totalChars: number): number => {
       const total = totalChars;
       if (staggerFrom === "first") return index * staggerDuration;
       if (staggerFrom === "last") return (total - 1 - index) * staggerDuration;
@@ -114,7 +119,7 @@ const RotatingText = forwardRef<HTMLSpanElement, RotatingTextProps>((props, ref:
         const randomIndex = Math.floor(Math.random() * total);
         return Math.abs(randomIndex - index) * staggerDuration;
       }
-      return Math.abs(staggerFrom as number - index) * staggerDuration; // Cast staggerFrom
+      return Math.abs(staggerFrom as number - index) * staggerDuration;
     },
     [staggerFrom, staggerDuration]
   );
@@ -167,16 +172,7 @@ const RotatingText = forwardRef<HTMLSpanElement, RotatingTextProps>((props, ref:
     }
   }, [currentTextIndex, handleIndexChange]);
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      next,
-      previous,
-      jumpTo,
-      reset,
-    }),
-    [next, previous, jumpTo, reset]
-  );
+  useImperativeHandle(ref, () => ({ next, previous, jumpTo, reset }), [next, previous, jumpTo, reset]);
 
   useEffect(() => {
     if (!auto) return;
@@ -186,11 +182,11 @@ const RotatingText = forwardRef<HTMLSpanElement, RotatingTextProps>((props, ref:
 
   return (
     <motion.span
-      className={cn("text-rotate", mainClassName)}
+      className={cn("text-rotate", mainClassName, className)} // Use className here
       {...rest}
       layout
       transition={transition}
-      ref={ref} // Ensure ref is applied to the motion.span
+      ref={ref} // ref already correctly typed by forwardRef
     >
       <span className="text-rotate-sr-only">{texts[currentTextIndex]}</span>
       <AnimatePresence mode={animatePresenceMode} initial={animatePresenceInitial}>

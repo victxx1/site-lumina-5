@@ -220,7 +220,7 @@ const ShapeBlur = ({
       const dt = time - lastTime;
       lastTime = time;
 
-      ['x', 'y'].forEach((k: 'x' | 'y') => {
+      (['x', 'y'] as const).forEach((k) => {
         vMouseDamp[k] = MathUtils.damp(vMouseDamp[k], vMouse[k], 8, dt);
       });
 
